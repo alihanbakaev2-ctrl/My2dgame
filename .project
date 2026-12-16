@@ -14,46 +14,4 @@
 	<natures>
 		<nature>org.eclipse.jdt.core.javanature</nature>
 	</natures>
-	<linkedResources>
-		<link>
-			<name>res/player/boy_down_1.png</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/OneDrive%20-%20University%20of%20Central%20Asia/Desktop/dipper%20setup/boy_down_1.png</locationURI>
-		</link>
-		<link>
-			<name>res/player/boy_down_22.png</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/OneDrive%20-%20University%20of%20Central%20Asia/Desktop/dipper%20setup/boy_down_22.png</locationURI>
-		</link>
-		<link>
-			<name>res/player/boy_left_1.png</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/OneDrive%20-%20University%20of%20Central%20Asia/Desktop/dipper%20setup/boy_left_1.png</locationURI>
-		</link>
-		<link>
-			<name>res/player/boy_left_2.png</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/OneDrive%20-%20University%20of%20Central%20Asia/Desktop/dipper%20setup/boy_left_2.png</locationURI>
-		</link>
-		<link>
-			<name>res/player/boy_right_1.png</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/OneDrive%20-%20University%20of%20Central%20Asia/Desktop/dipper%20setup/boy_right_1.png</locationURI>
-		</link>
-		<link>
-			<name>res/player/boy_right_2.png</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/OneDrive%20-%20University%20of%20Central%20Asia/Desktop/dipper%20setup/boy_right_2.png</locationURI>
-		</link>
-		<link>
-			<name>res/player/boy_up_1.png</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/OneDrive%20-%20University%20of%20Central%20Asia/Desktop/dipper%20setup/boy_up_1.png</locationURI>
-		</link>
-		<link>
-			<name>res/player/boy_up_2.png</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/OneDrive%20-%20University%20of%20Central%20Asia/Desktop/dipper%20setup/boy_up_2.png</locationURI>
-		</link>
-	</linkedResources>
 </projectDescription>
