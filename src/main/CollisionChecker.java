@@ -16,10 +16,11 @@ public class CollisionChecker {
 		if (col < 0 || row < 0 || col >= gp.maxWorldCol || row >= gp.maxWorldRow) {
 			return true;
 		}
-		if (entity != null && entity.flying) {
-			return false;
-		}
 		int tileNum = gp.tileM.mapTileNum[col][row];
+		if (entity != null && entity.flying) {
+			// bats fly over trees and water, but not through dungeon walls
+			return tileNum == TileIds.DUNGEON_WALL || tileNum == TileIds.VOID;
+		}
 		if (gp.tileM.tile[tileNum] == null || !gp.tileM.tile[tileNum].collision) {
 			return false;
 		}

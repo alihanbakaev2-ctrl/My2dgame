@@ -4,7 +4,7 @@ import entity.Player;
 import main.GamePanel;
 
 public class OBJ_Chest extends SuperObject {
-	SuperObject loot;
+	public SuperObject loot;
 	boolean opened = false;
 
 	public OBJ_Chest(GamePanel gp, SuperObject loot) {

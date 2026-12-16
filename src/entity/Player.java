@@ -29,6 +29,7 @@ public class Player extends Entity {
 	public final int maxInventorySize = 20;
 	public SuperObject currentWeapon;
 	public SuperObject currentShield;
+	public SuperObject currentLight;
 	public Projectile projectile;
 
 	int attackCounter = 0;
@@ -90,6 +91,7 @@ public class Player extends Entity {
 
 		currentWeapon = new OBJ_Sword_Normal(gp);
 		currentShield = new OBJ_Shield_Wood(gp);
+		currentLight = null;
 		projectile = new OBJ_Fireball(gp);
 		attack = getAttack();
 		defense = getDefense();
@@ -129,7 +131,9 @@ public class Player extends Entity {
 			if (keyH.enterPressed) {
 				// Enter talks to an NPC you're facing, otherwise it swings the sword
 				int npcIndex = facingNpc();
-				if (npcIndex != 999) {
+				if (gp.eHandler.tryPond()) {
+					// drank from the pond
+				} else if (npcIndex != 999) {
 					gp.gameState = gp.dialogueState;
 					gp.npc[npcIndex].speak();
 				} else {
@@ -306,6 +310,12 @@ public class Player extends Entity {
 			gp.ui.addFloatingText("+" + m.exp + " EXP", m.centerX(), m.worldY - 20, new Color(120, 255, 120));
 			m.checkDrop();
 			gp.waveM.onMonsterKilled(m);
+			if (m instanceof monster.MON_OrcChief && !gp.dungeonUnlocked) {
+				gp.unlockDungeon(true);
+			}
+			if (m instanceof monster.MON_ShadowKing) {
+				gp.onFinalBossDefeated();
+			}
 			checkLevelUp();
 		}
 	}
@@ -389,9 +399,13 @@ public class Player extends Entity {
 		return inventory.size() < maxInventorySize;
 	}
 
+	public boolean isEquipped(SuperObject item) {
+		return item == currentWeapon || item == currentShield || item == currentLight;
+	}
+
 	public boolean removeItem(String itemName) {
 		for (int i = 0; i < inventory.size(); i++) {
-			if (inventory.get(i).name.equals(itemName)) {
+			if (inventory.get(i).name.equals(itemName) && !isEquipped(inventory.get(i))) {
 				inventory.remove(i);
 				return true;
 			}
@@ -419,6 +433,15 @@ public class Player extends Entity {
 		case SuperObject.TYPE_CONSUMABLE:
 			if (item.use(gp, this)) {
 				inventory.remove(itemIndex);
+			}
+			break;
+		case SuperObject.TYPE_LIGHT:
+			if (currentLight == item) {
+				currentLight = null;
+				gp.ui.addMessage("You put the " + item.name + " away.");
+			} else {
+				currentLight = item;
+				gp.ui.addMessage("You light the " + item.name + ".");
 			}
 			break;
 		case SuperObject.TYPE_KEY:

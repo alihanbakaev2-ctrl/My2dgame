@@ -9,6 +9,7 @@ public class OBJ_Sword_Normal extends SuperObject {
 		attackValue = 1;
 		value = 36; // reach in pixels
 		description = "[" + name + "]\nAn old sword.\nAttack " + attackValue;
+		price = 5;
 		image = load("/objects/sword_normal.png", gp);
 	}
 }

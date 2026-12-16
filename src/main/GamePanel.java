@@ -32,6 +32,10 @@ public class GamePanel extends JPanel implements Runnable {
 	public final int worldWidth = tileSize * maxWorldCol;
 	public final int worldHeight = tileSize * maxWorldRow;
 
+	// MAPS: 0 island, 1 merchant's hut, 2 dungeon B1, 3 dungeon B2 (throne room)
+	public final int maxMap = 4;
+	public int currentMap = 0;
+
 	int FPS = 60;
 	public TileManager tileM = new TileManager(this);
 	public KeyHandler keyH = new KeyHandler(this);
@@ -39,15 +43,34 @@ public class GamePanel extends JPanel implements Runnable {
 	Sound se = new Sound();
 	Thread gameThread;
 	public CollisionChecker cChecker = new CollisionChecker(this);
+	public EventHandler eHandler = new EventHandler(this);
+	public Lighting lighting = new Lighting(this);
+	public SaveLoad saveLoad = new SaveLoad(this);
+	public EntityGenerator eGenerator = new EntityGenerator(this);
+	public Config config = new Config(this);
 	public AssetSetter aSetter = new AssetSetter(this);
 	public UI ui = new UI(this);
 	public PathFinder pathFinder = new PathFinder(this);
 	public WaveManager waveM = new WaveManager(this);
 
 	public Player player = new Player(this, keyH);
-	public SuperObject obj[] = new SuperObject[100];
-	public Entity npc[] = new Entity[10];
-	public Entity monster[] = new Entity[60];
+	// every map keeps its own objects, NPCs and monsters; obj/npc/monster point at the current map's
+	public SuperObject objMaps[][] = new SuperObject[maxMap][100];
+	public Entity npcMaps[][] = new Entity[maxMap][10];
+	public Entity monsterMaps[][] = new Entity[maxMap][60];
+	public SuperObject obj[] = objMaps[0];
+	public Entity npc[] = npcMaps[0];
+	public Entity monster[] = monsterMaps[0];
+
+	// STORY PROGRESS
+	public boolean dungeonUnlocked = false;
+	public boolean finalBossDefeated = false;
+	int endingCounter = 0;
+
+	// MAP TRANSITION
+	public int transitionCounter = 0;
+	int nextMap, nextCol, nextRow;
+	String nextDirection;
 	public ArrayList<Entity> projectileList = new ArrayList<>();
 
 	public int screenShake = 0;
@@ -61,6 +84,10 @@ public class GamePanel extends JPanel implements Runnable {
 	public final int dialogueState = 3;
 	public final int characterState = 4;
 	public final int gameOverState = 5;
+	public final int optionsState = 6;
+	public final int transitionState = 7;
+	public final int tradeState = 8;
+	public final int endingState = 9;
 
 	public GamePanel() {
 		this.setPreferredSize(new Dimension(screenWidth, screenHeight));
@@ -71,25 +98,76 @@ public class GamePanel extends JPanel implements Runnable {
 	}
 
 	public void setupGame() {
-		aSetter.setObject();
-		aSetter.setNPC();
+		config.load();
+		resetGame();
 		gameState = titleState;
 	}
 
 	/** Puts everything back to the start for a fresh run. */
 	public synchronized void resetGame() {
 		player.setDefaultValues();
-		for (int i = 0; i < monster.length; i++) monster[i] = null;
-		for (int i = 0; i < obj.length; i++) obj[i] = null;
-		for (int i = 0; i < npc.length; i++) npc[i] = null;
+		for (int m = 0; m < maxMap; m++) {
+			objMaps[m] = new SuperObject[objMaps[m].length];
+			npcMaps[m] = new Entity[npcMaps[m].length];
+			monsterMaps[m] = new Entity[monsterMaps[m].length];
+		}
 		projectileList.clear();
+		tileM.loadMap("/maps/map2.txt", 0);
+		tileM.maps[0][EventHandler.HUT_COL][EventHandler.HUT_ROW] = 46;
 		aSetter.setObject();
 		aSetter.setNPC();
+		aSetter.setMonster();
+		dungeonUnlocked = false;
+		finalBossDefeated = false;
+		endingCounter = 0;
 		waveM.reset();
-		pathFinder.reset();
+		lighting.reset();
 		ui.clear();
 		keyH.releaseAll();
 		screenShake = 0;
+		changeMap(0, 23, 21);
+		player.direction = "down";
+	}
+
+	/** Switches the world over to another map and puts the player at (col, row). */
+	public void changeMap(int map, int col, int row) {
+		currentMap = map;
+		obj = objMaps[map];
+		npc = npcMaps[map];
+		monster = monsterMaps[map];
+		tileM.mapTileNum = tileM.maps[map];
+		player.worldX = col * tileSize;
+		player.worldY = row * tileSize;
+		player.knockBack = false;
+		projectileList.clear();
+		pathFinder.reset();
+	}
+
+	/** Fades to black, changes map, fades back in. */
+	public void startTransition(int map, int col, int row, String direction) {
+		nextMap = map;
+		nextCol = col;
+		nextRow = row;
+		nextDirection = direction;
+		transitionCounter = 0;
+		gameState = transitionState;
+	}
+
+	/** The Orc Chief has fallen: the cave in the south-east opens. */
+	public void unlockDungeon(boolean announce) {
+		dungeonUnlocked = true;
+		tileM.maps[0][EventHandler.CAVE_COL][EventHandler.CAVE_ROW] = TileIds.CAVE;
+		if (announce) {
+			ui.addMessage("A cave has opened in the south-east of the island!");
+			ui.addMessage("Something powerful waits deep inside...");
+		}
+	}
+
+	public void onFinalBossDefeated() {
+		finalBossDefeated = true;
+		endingCounter = 1;
+		ui.addMessage("The Shadow King has been defeated!");
+		screenShake = 40;
 	}
 
 	public void startGameThread() {
@@ -123,11 +201,39 @@ public class GamePanel extends JPanel implements Runnable {
 	}
 
 	public synchronized void update() {
+		if (gameState == transitionState) {
+			transitionCounter++;
+			if (transitionCounter == 30) {
+				changeMap(nextMap, nextCol, nextRow);
+				player.direction = nextDirection;
+			}
+			if (transitionCounter >= 60) {
+				transitionCounter = 0;
+				gameState = playState;
+			}
+			return;
+		}
 		if (gameState == playState) {
 			player.update();
+			if (gameState == playState) {
+				eHandler.checkEvent();
+			}
 			ui.update();
 			pathFinder.update();
-			waveM.update();
+			if (currentMap == 0) {
+				waveM.update();
+			}
+			lighting.update();
+			if (endingCounter > 0) {
+				endingCounter++;
+				if (endingCounter > 180) {
+					endingCounter = 0;
+					gameState = endingState;
+					ui.onGameOver();
+					stopMusic();
+					return;
+				}
+			}
 
 			for (int i = 0; i < npc.length; i++) {
 				if (npc[i] != null) {
@@ -226,6 +332,7 @@ public class GamePanel extends JPanel implements Runnable {
 			}
 			ui.drawFloatingTexts(g2);
 			g2.translate(-shakeX, -shakeY);
+			lighting.draw(g2);
 
 			ui.draw(g2);
 		}
@@ -235,6 +342,14 @@ public class GamePanel extends JPanel implements Runnable {
 		music.setFile(i);
 		music.play();
 		music.loop();
+	}
+
+	public Sound getMusic() {
+		return music;
+	}
+
+	public Sound getSE() {
+		return se;
 	}
 
 	public void stopMusic() {

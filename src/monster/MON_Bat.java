@@ -26,6 +26,9 @@ public class MON_Bat extends Monster {
 
 	@Override
 	public void setAction() {
+		if (wandering()) {
+			return;
+		}
 		actionLockCounter++;
 		if (actionLockCounter >= 25) {
 			actionLockCounter = 0;

@@ -161,3 +161,104 @@ potion = mirror([
 ])
 save(potion, "res/objects/potion_red.png")
 print("sprites written")
+
+# =============== content for maps, merchant, dungeon and final boss ===============
+import random as _r
+_r.seed(7)
+
+def noise_tile(base, var, path, edge=None):
+    img = Image.new('RGBA', (16, 16))
+    for y in range(16):
+        for x in range(16):
+            d = _r.randint(-var, var)
+            c = tuple(max(0, min(255, b + d)) for b in base) + (255,)
+            if edge and (x in (0, 15) or y in (0, 15)):
+                c = edge
+            img.putpixel((x, y), c)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    img.save(path)
+
+# dungeon floor: dark stone with grout lines
+img = Image.new('RGBA', (16, 16))
+for y in range(16):
+    for x in range(16):
+        d = _r.randint(-6, 6)
+        c = (70 + d, 64 + d, 78 + d, 255)
+        if y in (0, 8) or (x == 0 and y < 8) or (x == 8 and y >= 8):
+            c = (45, 40, 52, 255)
+        img.putpixel((x, y), c)
+img.save('res/tiles/dfloor.png')
+
+# dungeon wall: bricks
+img = Image.new('RGBA', (16, 16))
+for y in range(16):
+    for x in range(16):
+        d = _r.randint(-8, 8)
+        c = (100 + d, 80 + d, 90 + d, 255)
+        row = y // 4
+        off = 0 if row % 2 == 0 else 4
+        if y % 4 == 3 or (x + off) % 8 == 7:
+            c = (35, 28, 38, 255)
+        img.putpixel((x, y), c)
+img.save('res/tiles/dwall.png')
+
+def stairs(path, bg, down=True):
+    img = Image.open(bg).convert('RGBA').copy()
+    for i in range(5):
+        shade = 30 + i * 25 if down else 200 - i * 25
+        for y in range(3 + i * 2, 5 + i * 2):
+            for x in range(2 + (i if down else 0), 14 - (i if down else 0)):
+                img.putpixel((x, y), (shade, shade - 5, shade + 5, 255))
+    for y in range(2, 14):
+        img.putpixel((1, y), (0, 0, 0, 255))
+        img.putpixel((14, y), (0, 0, 0, 255))
+    img.save(path)
+
+stairs('res/tiles/stairs_down.png', 'res/tiles/dfloor.png', True)
+stairs('res/tiles/stairs_up.png', 'res/tiles/dfloor.png', False)
+stairs('res/tiles/cave.png', 'res/tiles/grass00.png', True)
+
+# ---------- merchant ----------
+MER = dict(PAL)
+MER['b'] = (120, 40, 140, 255)   # purple robe
+MER['B'] = (80, 20, 100, 255)
+MER['h'] = (230, 230, 230, 255)  # white beard / hair
+MER['p'] = (80, 20, 100, 255)
+merchant_top = mirror([
+    "........", "....kkkk", "...kBBBB", "..kBBBBB", "..kBssss", "..kseess",
+    "..kssssh", "..khhhhh", "...khhhh", "..kbbbbb", ".ksbbbbb", ".ksbbyBb", "..kbbbbb",
+])
+save(merchant_top + ["..kbbbbbbbbbbk..", "..kbbbbbbbbbbk..", "...kkkk..kkkk..."], "res/npc/merchant_down_1.png", MER)
+save(merchant_top + ["..kbbbbbbbbbbk..", "...kbbbbbbbbk...", "...kkkkkkkkkk..."], "res/npc/merchant_down_2.png", MER)
+
+# ---------- lantern ----------
+lantern = mirror([
+    "........", "......kk", ".....k..", "....kkkk", "....kLLL", "...kyyyy",
+    "...kywyy", "...kyyyy", "...kyyyy", "...kyyyy", "....kLLL", "....kkkk",
+    "........", "........", "........", "........",
+])
+save(lantern, "res/objects/lantern.png")
+
+# ---------- Shadow King (final boss) ----------
+SK = dict(PAL)
+SK['n'] = (60, 40, 90, 255)    # body
+SK['N'] = (30, 15, 50, 255)
+SK['r'] = (255, 60, 220, 255)  # glowing eyes
+SK['l'] = (40, 25, 60, 255)    # cloak
+SK['L'] = (20, 10, 30, 255)
+SK['y'] = (255, 215, 0, 255)   # crown
+king_top = mirror([
+    "...y..y.", "...yyyyy", "...kyyyy", "..knnnnn", "..knnrnn", "..knnnnn",
+    "..knnkkk", "...knnnn", ".kklllll", "knkllLll", "knklllll", "knklllll",
+    ".k.kllll",
+])
+save(king_top + ["...kllllllllk...", "..kllllllllllk..", ".kLLLLkkkkLLLLk."], "res/monster/king_1.png", SK)
+save(king_top + ["...kllllllllk...", "..kLlllllllllk..".replace("Lllllllllll", "lLllllllllL")[:16], ".kLLLkk..kkLLLk."], "res/monster/king_2.png", SK)
+
+# ---------- dark orb (boss projectile) ----------
+ORB = dict(PAL)
+ORB['r'] = (150, 40, 200, 255)
+ORB['y'] = (230, 140, 255, 255)
+save(fire1, "res/projectile/orb_1.png", ORB)
+save(["................"] + fire1[:15], "res/projectile/orb_2.png", ORB)
+print("extra sprites written")

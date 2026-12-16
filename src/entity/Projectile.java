@@ -16,6 +16,21 @@ public class Projectile extends Entity {
 		solidAreaDefaultY = solidArea.y;
 	}
 
+	// aimed shots fly in any direction
+	boolean aimed = false;
+	double fx, fy, vx, vy;
+
+	/** Fires from (worldX, worldY) straight at a point, instead of in one of the four directions. */
+	public void setAimed(int worldX, int worldY, int targetX, int targetY, double angleOffset, Entity user) {
+		set(worldX, worldY, "down", user);
+		double angle = Math.atan2(targetY - (worldY + gp.tileSize / 2), targetX - (worldX + gp.tileSize / 2)) + angleOffset;
+		vx = Math.cos(angle) * speed;
+		vy = Math.sin(angle) * speed;
+		fx = worldX;
+		fy = worldY;
+		aimed = true;
+	}
+
 	public void set(int worldX, int worldY, String direction, Entity user) {
 		this.worldX = worldX;
 		this.worldY = worldY;
@@ -23,6 +38,7 @@ public class Projectile extends Entity {
 		this.user = user;
 		this.life = maxLife;
 		this.alive = true;
+		this.aimed = false;
 	}
 
 	@Override
@@ -36,9 +52,26 @@ public class Projectile extends Entity {
 				alive = false;
 				return;
 			}
+		} else {
+			Rectangle area = new Rectangle(worldX + solidArea.x, worldY + solidArea.y, solidArea.width,
+					solidArea.height);
+			Rectangle playerArea = new Rectangle(gp.player.worldX + gp.player.solidArea.x,
+					gp.player.worldY + gp.player.solidArea.y, gp.player.solidArea.width, gp.player.solidArea.height);
+			if (area.intersects(playerArea)) {
+				damagePlayer(attack);
+				alive = false;
+				return;
+			}
 		}
 
-		moveInDirection(direction, speed);
+		if (aimed) {
+			fx += vx;
+			fy += vy;
+			worldX = (int) fx;
+			worldY = (int) fy;
+		} else {
+			moveInDirection(direction, speed);
+		}
 		// fireballs burn out when they hit a tree, a wall or the edge of the world
 		int col = Math.floorDiv(centerX(), gp.tileSize);
 		int row = Math.floorDiv(centerY(), gp.tileSize);
@@ -47,7 +80,7 @@ public class Projectile extends Entity {
 			return;
 		}
 		int tileNum = gp.tileM.mapTileNum[col][row];
-		if (tileNum == main.TileIds.TREE || tileNum == main.TileIds.WALL) {
+		if (tileNum == main.TileIds.TREE || tileNum == main.TileIds.WALL || tileNum == main.TileIds.DUNGEON_WALL) {
 			alive = false;
 		}
 

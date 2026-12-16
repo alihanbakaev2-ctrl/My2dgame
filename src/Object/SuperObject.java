@@ -32,10 +32,14 @@ public class SuperObject {
 	public static final int TYPE_SHIELD = 3;
 	public static final int TYPE_CONSUMABLE = 4;
 	public static final int TYPE_KEY = 5;
+	public static final int TYPE_LIGHT = 6;
 
 	public int attackValue;
 	public int defenseValue;
 	public int value;
+	/** Coins the merchant asks for it. You get half back when selling. */
+	public int price;
+	public int lightRadius;
 
 	/** Frames until a dropped item disappears. -1 means it stays forever. */
 	public int lifetime = -1;
