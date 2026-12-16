@@ -9,6 +9,8 @@ import main.GamePanel;
 public class NPC_Mable extends Entity{
 	public NPC_Mable(GamePanel gp) {
 		super(gp);
+		type = TYPE_NPC;
+		name = "Mable";
 		
 		direction = "down";
 		speed = 1;

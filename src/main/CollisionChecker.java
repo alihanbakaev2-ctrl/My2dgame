@@ -1,5 +1,7 @@
 package main;
 
+import java.awt.Rectangle;
+
 import entity.Entity;
 
 public class CollisionChecker {
@@ -7,225 +9,157 @@ public class CollisionChecker {
 
 	public CollisionChecker(GamePanel gp) {
 		this.gp = gp;
-		
 	}
-	
+
+	/** True if this tile stops the given entity. Tiles outside the world always do. */
+	public boolean isBlocked(Entity entity, int col, int row) {
+		if (col < 0 || row < 0 || col >= gp.maxWorldCol || row >= gp.maxWorldRow) {
+			return true;
+		}
+		if (entity != null && entity.flying) {
+			return false;
+		}
+		int tileNum = gp.tileM.mapTileNum[col][row];
+		if (gp.tileM.tile[tileNum] == null || !gp.tileM.tile[tileNum].collision) {
+			return false;
+		}
+		if (entity != null && entity.ignoreTrees && tileNum == TileIds.TREE) {
+			return false;
+		}
+		return true;
+	}
+
+	public boolean isWalkable(int col, int row) {
+		return !isBlocked(null, col, row);
+	}
+
+	/**
+	 * Checks every tile along the leading edge of the entity's hitbox, so big
+	 * entities (wider than a tile) can't slip through a gap in the middle.
+	 */
 	public void checkTile(Entity entity) {
-		
-		int entityLeftWorldX = entity.worldX + entity.solidArea.x;
-		int entityRightWorldX = entity.worldX + entity.solidArea.x + entity.solidArea.width;
-		int entityTopWorldY = entity.worldY + entity.solidArea.y;
-		int entityBottomWorldY = entity.worldY + entity.solidArea.y + entity.solidArea.height;
-		
-		int entityLeftCol = entityLeftWorldX/gp.tileSize;
-		int entityRightCol = entityRightWorldX/gp.tileSize;
-		int entityTopRow = entityTopWorldY/gp.tileSize;
-		int entityBottomRow = entityBottomWorldY/gp.tileSize;
-		
-		int tileNum1, tileNum2;
-		
-		switch(entity.direction) {
+		int left = entity.worldX + entity.solidArea.x;
+		int top = entity.worldY + entity.solidArea.y;
+		int right = left + entity.solidArea.width - 1;
+		int bottom = top + entity.solidArea.height - 1;
+		int ts = gp.tileSize;
+
+		switch (entity.direction) {
 		case "up":
-			entityTopRow = (entityTopWorldY - entity.speed)/gp.tileSize;
-			tileNum1 = gp.tileM.mapTileNum[entityLeftCol][entityTopRow];
-			tileNum2 = gp.tileM.mapTileNum[entityRightCol][entityTopRow];
-			if (gp.tileM.tile[tileNum1].collision == true || gp.tileM.tile[tileNum2].collision == true) {
-				entity.collisionOn = true;
-			}
-			
-			
-			
+			top -= entity.speed;
+			if (top < 0 || rowBlocked(entity, top / ts, left / ts, right / ts)) entity.collisionOn = true;
 			break;
 		case "down":
-			entityBottomRow = (entityBottomWorldY + entity.speed)/gp.tileSize;
-			tileNum1 = gp.tileM.mapTileNum[entityLeftCol][entityBottomRow];
-			tileNum2 = gp.tileM.mapTileNum[entityRightCol][entityBottomRow];
-			if (gp.tileM.tile[tileNum1].collision == true || gp.tileM.tile[tileNum2].collision == true) {
-				entity.collisionOn = true;
-			}
+			bottom += entity.speed;
+			if (rowBlocked(entity, bottom / ts, left / ts, right / ts)) entity.collisionOn = true;
 			break;
 		case "left":
-			entityLeftCol = (entityLeftWorldX - entity.speed)/gp.tileSize;
-			tileNum1 = gp.tileM.mapTileNum[entityLeftCol][entityTopRow];
-			tileNum2 = gp.tileM.mapTileNum[entityLeftCol][entityBottomRow];
-			if (gp.tileM.tile[tileNum1].collision == true || gp.tileM.tile[tileNum2].collision == true) {
-				entity.collisionOn = true;
-			}
+			left -= entity.speed;
+			if (left < 0 || colBlocked(entity, left / ts, top / ts, bottom / ts)) entity.collisionOn = true;
 			break;
 		case "right":
-			entityRightCol = (entityRightWorldX - entity.speed)/gp.tileSize;
-			tileNum1 = gp.tileM.mapTileNum[entityRightCol][entityTopRow];
-			tileNum2 = gp.tileM.mapTileNum[entityRightCol][entityBottomRow];
-			if (gp.tileM.tile[tileNum1].collision == true || gp.tileM.tile[tileNum2].collision == true) {
-				entity.collisionOn = true;
-			
-			}
+			right += entity.speed;
+			if (colBlocked(entity, right / ts, top / ts, bottom / ts)) entity.collisionOn = true;
 			break;
 		}
 	}
-	public int checkObject(Entity entity, boolean player) {
-		
-		int index = 999;
-		for (int i = 0; i < gp.obj.length; i++) {
-			if(gp.obj[i] != null) {
-				entity.solidArea.x = entity.worldX + entity.solidArea.x;
-				entity.solidArea.y = entity.worldY + entity.solidArea.y;
-				gp.obj[i].solidArea.x = gp.obj[i].worldX + gp.obj[i].solidArea.x;
-				gp.obj[i].solidArea.y = gp.obj[i].worldY + gp.obj[i].solidArea.y;
-				switch(entity.direction) {
-				case "up":
-					entity.solidArea.y -= entity.speed;
-					if (entity.solidArea.intersects(gp.obj[i].solidArea)) {
-						if (gp.obj[i].collision == true) {
-							entity.collisionOn = true;
-						}
-						if (player = true) {
-						    index = i;
-						}
-					}
-					break;
-				case "down":
-					entity.solidArea.y += entity.speed;
-					if (entity.solidArea.intersects(gp.obj[i].solidArea)) {
-						if (gp.obj[i].collision == true) {
-							entity.collisionOn = true;
-						}
-						if (player = true) {
-						    index = i;
-						}
-					}
-					break;
-				case "left":
-					entity.solidArea.x -= entity.speed;
-					if (entity.solidArea.intersects(gp.obj[i].solidArea)) {
-						if (gp.obj[i].collision == true) {
-							entity.collisionOn = true;
-						}
-						if (player = true) {
-						    index = i;
-						}
-					}
-					break;
-				case "right":
-					entity.solidArea.x += entity.speed;
-					if (entity.solidArea.intersects(gp.obj[i].solidArea)) {
-						if (gp.obj[i].collision == true) {
-							entity.collisionOn = true;
-						}
-						if (player = true) {
-						    index = i;
-						}
-					}
-					break;
-				
-				}
-				entity.solidArea.x = entity.solidAreaDefaultX;
-				entity.solidArea.y = entity.solidAreaDefaultY;
-				gp.obj[i].solidArea.x = gp.obj[i].solidAreaDefaultX;
-				gp.obj[i].solidArea.y = gp.obj[i].solidAreaDefaultY;
-				
-			}
-		
+
+	private boolean rowBlocked(Entity e, int row, int fromCol, int toCol) {
+		for (int c = fromCol; c <= toCol; c++) {
+			if (isBlocked(e, c, row)) return true;
+		}
+		return false;
 	}
+
+	private boolean colBlocked(Entity e, int col, int fromRow, int toRow) {
+		for (int r = fromRow; r <= toRow; r++) {
+			if (isBlocked(e, col, r)) return true;
+		}
+		return false;
+	}
+
+	/** The entity's hitbox in world coordinates, moved one step in its current direction. */
+	private Rectangle movedArea(Entity entity) {
+		Rectangle r = new Rectangle(entity.worldX + entity.solidArea.x, entity.worldY + entity.solidArea.y,
+				entity.solidArea.width, entity.solidArea.height);
+		switch (entity.direction) {
+		case "up":
+			r.y -= entity.speed;
+			break;
+		case "down":
+			r.y += entity.speed;
+			break;
+		case "left":
+			r.x -= entity.speed;
+			break;
+		case "right":
+			r.x += entity.speed;
+			break;
+		}
+		return r;
+	}
+
+	public int checkObject(Entity entity, boolean player) {
+		int index = 999;
+		Rectangle area = movedArea(entity);
+		for (int i = 0; i < gp.obj.length; i++) {
+			if (gp.obj[i] != null) {
+				Rectangle objArea = new Rectangle(gp.obj[i].worldX + gp.obj[i].solidArea.x,
+						gp.obj[i].worldY + gp.obj[i].solidArea.y, gp.obj[i].solidArea.width,
+						gp.obj[i].solidArea.height);
+				if (area.intersects(objArea)) {
+					if (gp.obj[i].collision) {
+						entity.collisionOn = true;
+					}
+					if (player) {
+						index = i;
+					}
+				}
+			}
+		}
 		return index;
 	}
+
 	public int checkEntity(Entity entity, Entity[] target) {
 		int index = 999;
+		Rectangle area = movedArea(entity);
 		for (int i = 0; i < target.length; i++) {
-			if(target[i] != null) {
-				entity.solidArea.x = entity.worldX + entity.solidArea.x;
-				entity.solidArea.y = entity.worldY + entity.solidArea.y;
-				target[i].solidArea.x = target[i].worldX + target[i].solidArea.x;
-				target[i].solidArea.y = target[i].worldY + target[i].solidArea.y;
-				switch(entity.direction) {
-				case "up":
-					entity.solidArea.y -= entity.speed;
-					if (entity.solidArea.intersects(target[i].solidArea)) {
-						    entity.collisionOn = true;
-						    index = i;
-		
-					}
-					break;
-				case "down":
-					entity.solidArea.y += entity.speed;
-					if (entity.solidArea.intersects(target[i].solidArea)) {
-						entity.collisionOn = true;
-						index = i;
-					}
-		
-					break;
-				case "left":
-					entity.solidArea.x -= entity.speed;
-					if (entity.solidArea.intersects(target[i].solidArea)) {
-						entity.collisionOn = true;
-						index = i;
-						
-					}
-					break;
-				case "right":
-					entity.solidArea.x += entity.speed;
-					if (entity.solidArea.intersects(target[i].solidArea)) {
-						
-				        entity.collisionOn = true;
-						
-					    index = i;
-					}
-					break;
-				
+			Entity t = target[i];
+			if (t != null && t != entity && t.alive && !t.dying) {
+				Rectangle targetArea = new Rectangle(t.worldX + t.solidArea.x, t.worldY + t.solidArea.y,
+						t.solidArea.width, t.solidArea.height);
+				if (area.intersects(targetArea)) {
+					entity.collisionOn = true;
+					index = i;
 				}
-				entity.solidArea.x = entity.solidAreaDefaultX;
-				entity.solidArea.y = entity.solidAreaDefaultY;
-				target[i].solidArea.x = target[i].solidAreaDefaultX;
-				target[i].solidArea.y = target[i].solidAreaDefaultY;
-				
 			}
-		
-	}
-		return index;
-		
-	}
-	public void checkPlayer(Entity entity) {
-		entity.solidArea.x = entity.worldX + entity.solidArea.x;
-		entity.solidArea.y = entity.worldY + entity.solidArea.y;
-		gp.player.solidArea.x = gp.player.worldX + gp.player.solidArea.x;
-		gp.player.solidArea.y = gp.player.worldY + gp.player.solidArea.y;
-		switch(entity.direction) {
-		case "up":
-			entity.solidArea.y -= entity.speed;
-			if (entity.solidArea.intersects(gp.player.solidArea)) {
-				    entity.collisionOn = true;
-			}
-			break;
-		case "down":
-			entity.solidArea.y += entity.speed;
-			if (entity.solidArea.intersects(gp.player.solidArea)) {
-				entity.collisionOn = true;
-			}
-
-			break;
-		case "left":
-			entity.solidArea.x -= entity.speed;
-			if (entity.solidArea.intersects(gp.player.solidArea)) {
-				entity.collisionOn = true;
-				
-			}
-			break;
-		case "right":
-			entity.solidArea.x += entity.speed;
-			if (entity.solidArea.intersects(gp.player.solidArea)) {
-				
-		        entity.collisionOn = true;
-			}
-			break;
-		
 		}
-		entity.solidArea.x = entity.solidAreaDefaultX;
-		entity.solidArea.y = entity.solidAreaDefaultY;
-		gp.player.solidArea.x = gp.player.solidAreaDefaultX;
-		gp.player.solidArea.y = gp.player.solidAreaDefaultY;
-		
-	}
-		
+		return index;
 	}
 
+	/** Like checkEntity, but only reports overlap (no blocking). Used for attacks. */
+	public int checkHit(Rectangle area, Entity[] target) {
+		for (int i = 0; i < target.length; i++) {
+			Entity t = target[i];
+			if (t != null && t.alive && !t.dying && !t.invincible) {
+				Rectangle targetArea = new Rectangle(t.worldX + t.solidArea.x, t.worldY + t.solidArea.y,
+						t.solidArea.width, t.solidArea.height);
+				if (area.intersects(targetArea)) {
+					return i;
+				}
+			}
+		}
+		return 999;
+	}
 
+	public boolean checkPlayer(Entity entity) {
+		Rectangle area = movedArea(entity);
+		Rectangle playerArea = new Rectangle(gp.player.worldX + gp.player.solidArea.x,
+				gp.player.worldY + gp.player.solidArea.y, gp.player.solidArea.width, gp.player.solidArea.height);
+		if (area.intersects(playerArea)) {
+			entity.collisionOn = true;
+			return true;
+		}
+		return false;
+	}
+}

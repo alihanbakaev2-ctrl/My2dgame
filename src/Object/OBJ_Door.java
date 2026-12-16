@@ -1,25 +1,23 @@
 package Object;
 
-import java.io.IOException;
-
-import javax.imageio.ImageIO;
-
+import entity.Player;
 import main.GamePanel;
 
 public class OBJ_Door extends SuperObject {
-	GamePanel gp;
-
 	public OBJ_Door(GamePanel gp) {
 		name = "Door";
-		try {
-			image = ImageIO.read(getClass().getResourceAsStream("/objects/door.png"));
-			uTool.scaleImage(image, gp.tileSize, gp.tileSize);
-			
-		}catch(IOException e) {
-			e.printStackTrace();
-		}
 		collision = true;
-		
+		image = load("/objects/door.png", gp);
 	}
 
+	@Override
+	public void interact(GamePanel gp, Player player, int index) {
+		if (player.removeItem("Key")) {
+			gp.playSE(2);
+			gp.obj[index] = null;
+			gp.ui.addMessage("You opened the door!");
+		} else {
+			gp.ui.addMessage("It's locked. You need a key.");
+		}
+	}
 }
