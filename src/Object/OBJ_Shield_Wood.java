@@ -8,6 +8,7 @@ public class OBJ_Shield_Wood extends SuperObject {
 		type = TYPE_SHIELD;
 		defenseValue = 1;
 		description = "[" + name + "]\nMade of wood.\nDefense " + defenseValue;
+		price = 5;
 		image = load("/objects/shield_wood.png", gp);
 	}
 }

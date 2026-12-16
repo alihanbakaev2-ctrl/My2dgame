@@ -26,6 +26,7 @@ java -cp out main.Main
 | Fireball (costs 1 mana) | F or K |
 | Character screen and inventory | C (Enter equips or uses the selected item) |
 | Pause | P |
+| Options (volume, controls, save, quit) | Esc |
 
 ## How it plays
 
@@ -41,4 +42,13 @@ java -cp out main.Main
 - Explore between waves: there's a key in the east field, a locked hut in the north-west with a chest (Blue Shield) inside, speed boots in the west, and a potion in the north-east.
 - Mana slowly regenerates (1 every 10 seconds).
 
+## The adventure
+
+- **Merchant's hut**: the hut on the south field (south of the crossroads). The merchant buys and sells: potions, a lantern, keys, the Blue Shield and the Iron Sword. You get half the price back when you sell.
+- **Day and night**: after a while the sun sets and the island goes dark. Buy the lantern and equip it from the character screen (C) to see further.
+- **Saving**: drink from the pond north of the crossroads (stand on the road below it, face it, press Enter) to heal and save. You can also save from the options menu (Esc). Load from the title screen or after a game over. The save goes to `save.dat`, volume settings to `config.txt`.
+- **The dungeon**: beating the first Orc Chief (wave 5) opens a cave in the south-east of the island. Floor B1 is dark and guarded; its stairs are behind a locked door, and the key is in a chest in the east hall. Monsters there wander until they notice you.
+- **The Shadow King** waits on the floor below. He chases you, throws dark orbs and summons bats, and gets faster and throws three orbs at once below half health. Beat him to see the ending.
+
+`tools/gen_maps.py` builds the hut and dungeon maps.
 `tools/gen_sprites.py` regenerates the placeholder pixel art for the player, monsters and items (needs Pillow).

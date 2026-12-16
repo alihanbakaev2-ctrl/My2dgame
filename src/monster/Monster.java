@@ -12,6 +12,9 @@ import main.GamePanel;
 /** Shared behaviour for every monster: chasing the player along the shortest path, and dropping loot. */
 public class Monster extends Entity {
 	protected Random random = new Random();
+	/** 0 = always hunts the player (wave monsters). Otherwise it wanders until the player comes this many tiles close. */
+	public int aggroRange = 0;
+	public boolean onPath = false;
 
 	public Monster(GamePanel gp) {
 		super(gp);
@@ -29,7 +32,34 @@ public class Monster extends Entity {
 
 	@Override
 	public void setAction() {
+		if (wandering()) {
+			return;
+		}
 		followPlayer();
+	}
+
+	/** Handles a guard that hasn't noticed the player yet. Returns true while it is still wandering. */
+	protected boolean wandering() {
+		if (aggroRange == 0 || onPath) {
+			return false;
+		}
+		double dist = Math.hypot(gp.player.centerX() - centerX(), gp.player.centerY() - centerY());
+		if (dist < aggroRange * gp.tileSize) {
+			onPath = true;
+			return false;
+		}
+		actionLockCounter++;
+		if (actionLockCounter >= 120) {
+			actionLockCounter = 0;
+			String[] dirs = { "up", "down", "left", "right" };
+			direction = dirs[random.nextInt(4)];
+		}
+		return true;
+	}
+
+	@Override
+	public void damageReaction() {
+		onPath = true;
 	}
 
 	/** Walks towards the player, around trees and walls, using the map's distance field. */

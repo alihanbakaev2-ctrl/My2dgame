@@ -11,6 +11,7 @@ public class OBJ_Potion_Red extends SuperObject {
 		type = TYPE_CONSUMABLE;
 		value = 4;
 		description = "[" + name + "]\nHeals 2 hearts.";
+		price = 8;
 		image = load("/objects/potion_red.png", gp);
 	}
 

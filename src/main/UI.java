@@ -30,6 +30,11 @@ public class UI {
 	public int titleScreenState = 0; // 0 = menu, 1 = controls
 	public int slotCol = 0;
 	public int slotRow = 0;
+	public int npcSlotCol = 0;
+	public int npcSlotRow = 0;
+	public int subState = 0;
+	public entity.NPC_Merchant tradeNpc;
+	int endingCounter = 0;
 	public int highScore = 0;
 	boolean newHighScore = false;
 
@@ -74,6 +79,10 @@ public class UI {
 		floatingTexts.clear();
 		slotCol = 0;
 		slotRow = 0;
+		npcSlotCol = 0;
+		npcSlotRow = 0;
+		subState = 0;
+		endingCounter = 0;
 		newHighScore = false;
 	}
 
@@ -113,10 +122,25 @@ public class UI {
 			drawTitleScreen();
 			return;
 		}
+		if (gp.gameState == gp.endingState) {
+			drawEndingScreen();
+			return;
+		}
 		drawPlayerLife();
 		drawHud();
+		drawBossBar();
 		drawMessages();
 		drawWaveBanner();
+
+		if (gp.gameState == gp.transitionState) {
+			drawTransition();
+		}
+		if (gp.gameState == gp.optionsState) {
+			drawOptionsScreen();
+		}
+		if (gp.gameState == gp.tradeState) {
+			drawTradeScreen();
+		}
 
 		if (gp.gameState == gp.pauseState) {
 			drawPausedScreen();
@@ -126,41 +150,45 @@ public class UI {
 		}
 		if (gp.gameState == gp.characterState) {
 			drawCharacterScreen();
-			drawInventory();
+			drawInventory(gp.player.inventory, true, gp.tileSize * 9, gp.tileSize, true);
 		}
 		if (gp.gameState == gp.gameOverState) {
 			drawGameOverScreen();
 		}
 	}
 
-	public void drawPlayerLife() {
-		int x = gp.tileSize / 2;
-		int y = gp.tileSize / 2;
-		for (int i = 0; i < gp.player.maxLife / 2; i++) {
-			g2.drawImage(heart_blank, x, y, null);
-			x += gp.tileSize;
-		}
-		x = gp.tileSize / 2;
-		int i = 0;
-		while (i < gp.player.life) {
-			g2.drawImage(heart_half, x, y, null);
-			i++;
-			if (i < gp.player.life) {
-				g2.drawImage(heart_full, x, y, null);
-			}
-			i++;
-			x += gp.tileSize;
-		}
+	/** Where the hearts and mana end, so messages can start below them. */
+	int hudBottom = 0;
 
-		// mana crystals
-		x = gp.tileSize / 2 - 5;
-		y = (int) (gp.tileSize * 1.5);
+	public void drawPlayerLife() {
+		// hearts wrap onto a second row after 8, and shrink once you have lots of them
+		final int perRow = 8;
+		int hearts = gp.player.maxLife / 2;
+		int size = hearts > perRow * 2 ? 32 : gp.tileSize;
+		int startX = gp.tileSize / 2;
+		int startY = gp.tileSize / 2;
+		for (int h = 0; h < hearts; h++) {
+			int hx = startX + (h % perRow) * size;
+			int hy = startY + (h / perRow) * size;
+			BufferedImage img = heart_blank;
+			if (gp.player.life >= h * 2 + 2) {
+				img = heart_full;
+			} else if (gp.player.life == h * 2 + 1) {
+				img = heart_half;
+			}
+			g2.drawImage(img, hx, hy, size, size, null);
+		}
+		int rows = (hearts + perRow - 1) / perRow;
+		int x = gp.tileSize / 2 - 5;
+		int y = startY + rows * size + 4;
+		int i;
 		for (i = 0; i < gp.player.maxMana; i++) {
 			g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, i < gp.player.mana ? 1f : 0.25f));
 			g2.drawImage(crystal, x, y, 36, 36, null);
 			x += 30;
 		}
 		g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 1f));
+		hudBottom = y + 36;
 	}
 
 	void drawHud() {
@@ -168,9 +196,15 @@ public class UI {
 		g2.setFont(fontan.deriveFont(Font.BOLD, 24F));
 		int x = gp.screenWidth - gp.tileSize * 4;
 		int y = gp.tileSize;
-		String waveText = "Wave " + Math.max(1, gp.waveM.wave);
-		if (gp.waveM.waveActive) {
-			waveText += "  (" + gp.waveM.remaining + " left)";
+		String waveText;
+		if (gp.currentMap == 0) {
+			waveText = "Wave " + Math.max(1, gp.waveM.wave);
+			if (gp.waveM.waveActive) {
+				waveText += "  (" + gp.waveM.remaining + " left)";
+			}
+		} else {
+			String[] names = { "", "Merchant's Hut", "Dungeon B1", "Throne Room" };
+			waveText = names[gp.currentMap];
 		}
 		drawShadowText(waveText, x - 40, y);
 		drawShadowText("Score " + gp.player.score, x - 40, y + 30);
@@ -190,8 +224,13 @@ public class UI {
 		g2.setFont(fontan.deriveFont(Font.BOLD, 18F));
 		drawShadowText("Lv " + gp.player.level, barX - 50, barY + 11);
 
+		g2.setFont(fontan.deriveFont(Font.BOLD, 18F));
+		if (gp.currentMap == 0) {
+			drawShadowText(gp.lighting.timeOfDay(), gp.screenWidth - gp.tileSize * 2, gp.screenHeight - 14);
+		}
+
 		// next-wave countdown
-		if (!gp.waveM.waveActive && gp.waveM.intermission > 0 && gp.waveM.bannerCounter == 0) {
+		if (gp.currentMap == 0 && !gp.waveM.waveActive && gp.waveM.intermission > 0 && gp.waveM.bannerCounter == 0) {
 			g2.setFont(fontan.deriveFont(Font.BOLD, 22F));
 			String text = "Next wave in " + (gp.waveM.intermission / 60 + 1) + "...";
 			drawShadowText(text, getX(text), gp.tileSize * 2);
@@ -207,7 +246,7 @@ public class UI {
 
 	void drawMessages() {
 		int x = gp.tileSize / 2;
-		int y = gp.tileSize * 3;
+		int y = Math.max(gp.tileSize * 3, hudBottom + 30);
 		g2.setFont(fontan.deriveFont(Font.BOLD, 20F));
 		for (int i = 0; i < messages.size(); i++) {
 			drawShadowText(messages.get(i), x, y);
@@ -297,8 +336,8 @@ public class UI {
 
 		// MENU
 		g2.setFont(g2.getFont().deriveFont(Font.BOLD, 36F));
-		String[] options = { "NEW GAME", "CONTROLS", "QUIT" };
-		int yStart = y + gp.tileSize * 4;
+		String[] options = { "NEW GAME", "LOAD GAME", "CONTROLS", "QUIT" };
+		int yStart = y + gp.tileSize * 3 + 20;
 		for (int i = 0; i < options.length; i++) {
 			String option = options[i];
 			int xPos = getX(option);
@@ -323,19 +362,24 @@ public class UI {
 		String title = "Controls";
 		g2.drawString(title, getX(title), gp.tileSize * 2);
 
-		String[][] controls = { { "Move", "W A S D" }, { "Sprint", "Shift" }, { "Talk / Attack", "Enter" },
-				{ "Attack", "Space or J" }, { "Fireball", "F or K" }, { "Character / Items", "C" },
-				{ "Pause", "P" } };
-		g2.setFont(fontan.deriveFont(Font.PLAIN, 28F));
-		int y = gp.tileSize * 3 + 10;
-		for (String[] c : controls) {
-			g2.drawString(c[0], gp.tileSize * 4, y);
-			g2.drawString(c[1], gp.tileSize * 10, y);
-			y += 44;
-		}
+		drawControlsList(gp.tileSize * 4, gp.tileSize * 3 + 10, 28F, 44);
 		g2.setFont(fontan.deriveFont(Font.ITALIC, 22F));
 		String back = "Press Enter to go back";
 		g2.drawString(back, getX(back), gp.screenHeight - gp.tileSize);
+	}
+
+	static final String[][] CONTROLS = { { "Move", "W A S D" }, { "Sprint", "Shift" },
+			{ "Talk / Attack", "Enter" }, { "Attack", "Space or J" }, { "Fireball", "F or K" },
+			{ "Character / Items", "C" }, { "Pause", "P" }, { "Options", "Esc" } };
+
+	void drawControlsList(int x, int y, float size, int lineHeight) {
+		g2.setColor(Color.white);
+		g2.setFont(fontan.deriveFont(Font.PLAIN, size));
+		for (String[] c : CONTROLS) {
+			g2.drawString(c[0], x, y);
+			g2.drawString(c[1], x + gp.tileSize * 5, y);
+			y += lineHeight;
+		}
 	}
 
 	public void drawPausedScreen() {
@@ -348,12 +392,13 @@ public class UI {
 		int x = gp.tileSize * 2;
 		int y = gp.tileSize / 2;
 		int width = gp.screenWidth - (gp.tileSize * 4);
-		int height = gp.tileSize * 3;
+		int lines = currentDialogue == null ? 1 : currentDialogue.split("\n").length;
+		int height = Math.max(gp.tileSize * 3, lines * 40 + 50);
 		drawWindow(x, y, width, height);
 
-		g2.setFont(fontan.deriveFont(Font.PLAIN, 32F));
+		g2.setFont(fontan.deriveFont(Font.PLAIN, 26F));
 		g2.setColor(Color.white);
-		x += gp.tileSize;
+		x += gp.tileSize / 2 + 10;
 		y += gp.tileSize;
 		if (currentDialogue != null) {
 			for (String line : currentDialogue.split("\n")) {
@@ -397,9 +442,11 @@ public class UI {
 		g2.drawImage(gp.player.currentShield.image, tailX - gp.tileSize + 10, textY - 30, 36, 36, null);
 	}
 
-	void drawInventory() {
-		int frameX = gp.tileSize * 9;
-		int frameY = gp.tileSize;
+	/**
+	 * Draws an inventory grid with its cursor and the selected item's description.
+	 * Used for the player's items and for the merchant's goods.
+	 */
+	void drawInventory(java.util.ArrayList<SuperObject> items, boolean cursor, int frameX, int frameY, boolean isPlayer) {
 		int frameWidth = gp.tileSize * 6;
 		int frameHeight = gp.tileSize * 5;
 		drawWindow(frameX, frameY, frameWidth, frameHeight);
@@ -410,9 +457,9 @@ public class UI {
 		int slotY = slotYstart;
 		int slotSize = gp.tileSize + 3;
 
-		for (int i = 0; i < gp.player.inventory.size(); i++) {
-			SuperObject item = gp.player.inventory.get(i);
-			if (item == gp.player.currentWeapon || item == gp.player.currentShield) {
+		for (int i = 0; i < items.size(); i++) {
+			SuperObject item = items.get(i);
+			if (isPlayer && gp.player.isEquipped(item)) {
 				g2.setColor(new Color(240, 190, 90));
 				g2.fillRoundRect(slotX, slotY, gp.tileSize, gp.tileSize, 10, 10);
 			}
@@ -423,10 +470,14 @@ public class UI {
 				slotY += slotSize;
 			}
 		}
+		if (!cursor) {
+			return;
+		}
 
-		// cursor
-		int cursorX = slotXstart + slotSize * slotCol;
-		int cursorY = slotYstart + slotSize * slotRow;
+		int col = isPlayer ? slotCol : npcSlotCol;
+		int row = isPlayer ? slotRow : npcSlotRow;
+		int cursorX = slotXstart + slotSize * col;
+		int cursorY = slotYstart + slotSize * row;
 		g2.setColor(Color.white);
 		g2.setStroke(new BasicStroke(3));
 		g2.drawRoundRect(cursorX, cursorY, gp.tileSize, gp.tileSize, 10, 10);
@@ -437,17 +488,248 @@ public class UI {
 		drawWindow(frameX, dFrameY, frameWidth, dFrameHeight);
 		int textX = frameX + 20;
 		int textY = dFrameY + gp.tileSize;
+		g2.setColor(Color.white);
 		g2.setFont(fontan.deriveFont(Font.PLAIN, 22F));
-		int itemIndex = getItemIndexOnSlot();
-		if (itemIndex < gp.player.inventory.size()) {
-			String description = gp.player.inventory.get(itemIndex).description;
+		int itemIndex = col + row * 5;
+		if (itemIndex < items.size()) {
+			String description = items.get(itemIndex).description;
 			for (String line : description.split("\n")) {
 				g2.drawString(line, textX, textY);
 				textY += 30;
 			}
 		}
+		if (gp.gameState == gp.characterState) {
+			g2.setFont(fontan.deriveFont(Font.ITALIC, 18F));
+			g2.drawString("Enter: equip / use    C: close", textX, dFrameY + dFrameHeight - 16);
+		}
+	}
+
+	public int getNpcItemIndexOnSlot() {
+		return npcSlotCol + (npcSlotRow * 5);
+	}
+
+	// ---------------- TRADE ----------------
+
+	void drawTradeScreen() {
+		switch (subState) {
+		case 0:
+			tradeSelect();
+			break;
+		case 1:
+			tradeBuy();
+			break;
+		case 2:
+			tradeSell();
+			break;
+		}
+	}
+
+	void tradeSelect() {
+		int x = gp.tileSize * 2;
+		int y = gp.screenHeight - gp.tileSize * 4;
+		drawWindow(x, y, gp.screenWidth - gp.tileSize * 4, gp.tileSize * 3 + 20);
+		g2.setColor(Color.white);
+		g2.setFont(fontan.deriveFont(Font.PLAIN, 28F));
+		g2.drawString("Merchant: He he, so you found me.", x + 30, y + 45);
+		g2.drawString("I have some good stuff. Want to trade?", x + 30, y + 85);
+
+		int wx = gp.tileSize * 11;
+		int wy = gp.tileSize * 4;
+		drawWindow(wx, wy, gp.tileSize * 3, (int) (gp.tileSize * 3.5));
+		String[] options = { "Buy", "Sell", "Leave" };
+		g2.setColor(Color.white);
+		for (int i = 0; i < options.length; i++) {
+			int ty = wy + gp.tileSize + i * gp.tileSize;
+			g2.drawString(options[i], wx + gp.tileSize, ty);
+			if (commandNum == i) {
+				g2.drawString(">", wx + 20, ty);
+			}
+		}
+	}
+
+	void drawCoinWindow(int x, int y) {
+		drawWindow(x, y, gp.tileSize * 6, gp.tileSize * 2);
+		g2.setColor(Color.white);
+		g2.setFont(fontan.deriveFont(Font.PLAIN, 24F));
+		g2.drawImage(coinImage, x + 20, y + 24, 40, 40, null);
+		g2.drawString("Your coins: " + gp.player.coin, x + 70, y + 54);
 		g2.setFont(fontan.deriveFont(Font.ITALIC, 18F));
-		g2.drawString("Enter: equip / use    C: close", textX, dFrameY + dFrameHeight - 16);
+		g2.drawString("Enter: trade    Esc: back", x + 70, y + 80);
+	}
+
+	void drawPriceTag(int price, int frameX, int frameY) {
+		int x = frameX + gp.tileSize * 6 - gp.tileSize * 3 - 10;
+		int y = frameY + gp.tileSize * 5 - gp.tileSize - 4;
+		g2.setColor(new Color(0, 0, 0, 200));
+		g2.fillRoundRect(x, y, gp.tileSize * 3 - 10, gp.tileSize - 10, 10, 10);
+		g2.drawImage(coinImage, x + 4, y + 2, 34, 34, null);
+		g2.setColor(new Color(255, 215, 0));
+		g2.setFont(fontan.deriveFont(Font.BOLD, 22F));
+		g2.drawString(String.valueOf(price), x + 44, y + 28);
+	}
+
+	void tradeBuy() {
+		int frameX = gp.tileSize * 2;
+		int frameY = gp.tileSize;
+		drawInventory(tradeNpc.inventory, true, frameX, frameY, false);
+		drawInventory(gp.player.inventory, false, gp.tileSize * 9, gp.tileSize, true);
+		drawCoinWindow(gp.tileSize * 9, gp.tileSize * 6);
+		int index = getNpcItemIndexOnSlot();
+		if (index < tradeNpc.inventory.size()) {
+			drawPriceTag(tradeNpc.inventory.get(index).price, frameX, frameY);
+		}
+	}
+
+	void tradeSell() {
+		int frameX = gp.tileSize * 9;
+		int frameY = gp.tileSize;
+		drawInventory(gp.player.inventory, true, frameX, frameY, true);
+		drawCoinWindow(gp.tileSize * 2, gp.tileSize * 6);
+		int index = getItemIndexOnSlot();
+		if (index < gp.player.inventory.size()) {
+			drawPriceTag(gp.player.inventory.get(index).price / 2, frameX, frameY);
+		}
+	}
+
+	/** Enter on the buy or sell screen. */
+	public void trade() {
+		if (subState == 1) {
+			int index = getNpcItemIndexOnSlot();
+			if (index >= tradeNpc.inventory.size()) {
+				return;
+			}
+			SuperObject item = tradeNpc.inventory.get(index);
+			if (gp.player.coin < item.price) {
+				addMessage("You need " + item.price + " coins for that.");
+			} else if (!gp.player.canObtain()) {
+				addMessage("Your inventory is full.");
+			} else {
+				gp.player.coin -= item.price;
+				gp.player.inventory.add(gp.eGenerator.getObject(item.name));
+				gp.playSE(1);
+				addMessage("You bought a " + item.name + ".");
+			}
+		} else if (subState == 2) {
+			int index = getItemIndexOnSlot();
+			if (index >= gp.player.inventory.size()) {
+				return;
+			}
+			SuperObject item = gp.player.inventory.get(index);
+			if (gp.player.isEquipped(item)) {
+				addMessage("You can't sell something you have equipped.");
+			} else {
+				gp.player.inventory.remove(index);
+				gp.player.coin += item.price / 2;
+				gp.playSE(1);
+				addMessage("You sold the " + item.name + " for " + item.price / 2 + " coins.");
+			}
+		}
+	}
+
+	// ---------------- OPTIONS ----------------
+
+	public static final String[] OPTIONS = { "Music", "Sound effects", "Controls", "Save game", "Quit to title", "Back" };
+
+	void drawOptionsScreen() {
+		int frameX = gp.tileSize * 4;
+		int frameY = gp.tileSize;
+		int frameWidth = gp.tileSize * 8;
+		int frameHeight = gp.tileSize * 10;
+		drawWindow(frameX, frameY, frameWidth, frameHeight);
+		g2.setColor(Color.white);
+
+		if (subState == 1) {
+			drawControlsList(frameX + 30, frameY + gp.tileSize + 40, 24F, 40);
+			g2.setFont(fontan.deriveFont(Font.BOLD, 32F));
+			String t = "Controls";
+			g2.drawString(t, getX(t), frameY + gp.tileSize);
+			g2.setFont(fontan.deriveFont(Font.ITALIC, 20F));
+			g2.drawString("Enter: back", frameX + 30, frameY + frameHeight - 30);
+			return;
+		}
+
+		g2.setFont(fontan.deriveFont(Font.BOLD, 32F));
+		String title = "Options";
+		g2.drawString(title, getX(title), frameY + gp.tileSize);
+		g2.setFont(fontan.deriveFont(Font.PLAIN, 28F));
+		int textX = frameX + gp.tileSize;
+		int textY = frameY + gp.tileSize * 2 + 10;
+		for (int i = 0; i < OPTIONS.length; i++) {
+			g2.drawString(OPTIONS[i], textX, textY);
+			if (commandNum == i) {
+				g2.drawString(">", textX - 30, textY);
+			}
+			if (i <= 1) {
+				int volume = i == 0 ? gp.getMusic().volumeScale : gp.getSE().volumeScale;
+				int barX = frameX + gp.tileSize * 5;
+				g2.setStroke(new BasicStroke(3));
+				g2.drawRect(barX, textY - 22, 120, 24);
+				g2.fillRect(barX, textY - 22, 24 * volume, 24);
+			}
+			textY += gp.tileSize + 10;
+		}
+		g2.setFont(fontan.deriveFont(Font.ITALIC, 18F));
+		g2.drawString("A / D: change volume    Esc: back", textX, frameY + frameHeight - 24);
+	}
+
+	// ---------------- TRANSITION, BOSS BAR, ENDING ----------------
+
+	void drawTransition() {
+		int c = gp.transitionCounter;
+		float alpha = c < 30 ? c / 30f : (60 - c) / 30f;
+		g2.setColor(new Color(0f, 0f, 0f, Math.max(0f, Math.min(1f, alpha))));
+		g2.fillRect(0, 0, gp.screenWidth, gp.screenHeight);
+	}
+
+	void drawBossBar() {
+		for (entity.Entity m : gp.monster) {
+			if (m instanceof monster.MON_ShadowKing && ((monster.MON_ShadowKing) m).awake && !m.dying) {
+				int width = gp.tileSize * 8;
+				int x = gp.screenWidth / 2 - width / 2;
+				int y = gp.screenHeight - gp.tileSize * 2;
+				g2.setColor(new Color(35, 35, 35, 220));
+				g2.fillRect(x - 2, y - 2, width + 4, 24);
+				g2.setColor(new Color(170, 40, 200));
+				g2.fillRect(x, y, (int) (width * Math.max(0, m.life) / (double) m.maxLife), 20);
+				g2.setFont(fontan.deriveFont(Font.BOLD, 22F));
+				drawShadowText("Shadow King", x, y - 8);
+			}
+		}
+	}
+
+	void drawEndingScreen() {
+		endingCounter++;
+		g2.setColor(Color.black);
+		g2.fillRect(0, 0, gp.screenWidth, gp.screenHeight);
+		float alpha = Math.min(1f, endingCounter / 120f);
+		g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
+
+		g2.setFont(fontan.deriveFont(Font.BOLD, 64F));
+		String title = "Congratulations!";
+		g2.setColor(new Color(255, 200, 60));
+		g2.drawString(title, getX(title), gp.tileSize * 2 + 10);
+
+		g2.setColor(Color.white);
+		g2.setFont(fontan.deriveFont(Font.PLAIN, 26F));
+		String[] lines = { "The Shadow King has fallen.", "The monsters scatter, and the island is at peace again.", "",
+				"Level " + gp.player.level + "   Monsters slain: " + gp.player.kills, "Waves survived: " + gp.waveM.wave,
+				"Final score: " + gp.player.score + (newHighScore ? "   NEW HIGH SCORE!" : ""), "",
+				"Thanks for playing!" };
+		int y = gp.tileSize * 4;
+		for (String line : lines) {
+			g2.drawString(line, getX(line), y);
+			y += 40;
+		}
+		if (endingCounter > 180) {
+			g2.setFont(fontan.deriveFont(Font.ITALIC, 22F));
+			String hint = "Press Enter to return to the title screen";
+			g2.drawString(hint, getX(hint), gp.screenHeight - gp.tileSize / 2);
+		}
+		g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 1f));
+	}
+
+	public boolean endingReady() {
+		return endingCounter > 180;
 	}
 
 	public int getItemIndexOnSlot() {
@@ -478,8 +760,8 @@ public class UI {
 		}
 
 		g2.setFont(fontan.deriveFont(Font.BOLD, 40F));
-		String[] options = { "Retry", "Quit to title" };
-		y += gp.tileSize;
+		String[] options = { "Load last save", "New game", "Quit to title" };
+		y += 20;
 		for (int i = 0; i < options.length; i++) {
 			g2.setColor(commandNum == i ? Color.white : new Color(120, 120, 120));
 			int ox = getX(options[i]);
@@ -487,7 +769,7 @@ public class UI {
 			if (commandNum == i) {
 				g2.drawString(">", ox - 40, y);
 			}
-			y += 55;
+			y += 50;
 		}
 	}
 
